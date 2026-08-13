@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>채민이의 생일파티에 지각한 채민이!</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #ffeef8;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+      user-select: none;
+    }
+    h1 {
+      color: #ff4757;
+      font-size: 26px;
+      margin-bottom: 15px;
+      text-align: center;
+      text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
+    }
+    #gameContainer {
+      position: relative;
+      width: 800px;
+      height: 320px;
+      background-color: #ffffff;
+      background-image: url('bg.png'), url('bg.jpg'), linear-gradient(to bottom, #fff5f8, #ffffff);
+      background-size: cover;
+      background-position: center;
+      border-bottom: 4px solid #ff6b81;
+      overflow: hidden;
+      box-shadow: 0 10px 25px rgba(255, 107, 129, 0.2);
+      border-radius: 16px;
+    }
+    /* 발레리나 채민 (주인공) */
+    #player {
+      position: absolute;
+      bottom: 0px;
+      left: 80px;
+      width: 80px;
+      height: 100px;
+      background-image: url('chaemin.png');
+      background-size: contain;
+      background-repeat: no-repeat;
+      background-position: bottom center;
+      z-index: 10;
+    }
+    /* 장애물 */
+    .obstacle {
+      position: absolute;
+      bottom: 0px;
+      width: 60px;
+      height: 80px;
+      background-size: contain;
+      background-repeat: no-repeat;
+      background-position: bottom center;
+      z-index: 5;
+      filter: drop-shadow(0 4px 6px rgba(0,0,0,0.15));
+    }
+    /* 엔딩 연출용 요소들 */
+    #endingArea {
+      display: none;
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      top: 0;
+      left: 0;
+      z-index: 20;
+    }
+    /* 마지막 만나기 - 화면 중앙 배치 및 캐릭터 사이 간격 밀착 */
+    #meetingGroup {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: flex-end;
+      gap: 0px; /* 이모지를 없애고 둘 사이를 바짝 가깝게 배치 */
+      z-index: 30;
+    }
+    #chaeminEnding {
+      width: 140px;
+      height: 170px;
+      background-image: url('chaemin.png');
+      background-size: contain;
+      background-repeat: no-repeat;
+      background-position: bottom center;
+      filter: drop-shadow(0 6px 10px rgba(0,0,0,0.2));
+    }
+    #seojeongEnding {
+      width: 150px;
+      height: 180px;
+      background-image: url('seojeong.png');
+      background-size: contain;
+      background-repeat: no-repeat;
+      background-position: bottom center;
+      filter: drop-shadow(0 6px 10px rgba(0,0,0,0.2));
+    }
+    /* 엔딩 장애물 모음 (바닥 전체에 나열) */
+    .ending-obstacles {
+      position: absolute;
+      bottom: 10px;
+      width: 100%;
+      display: flex;
+      justify-content: space-around;
+      align-items: flex-end;
+      padding: 0 10px;
+      z-index: 25;
+      opacity: 0.85;
+    }
+    .ending-obs-item {
+      width: 42px;
+      height: 55px;
+      background-size: contain;
+      background-repeat: no-repeat;
+      background-position: bottom center;
+      filter: drop-shadow(0 2px 4px rgba(0,0,0,0.2));
+    }
+
+    #message {
+      margin-top: 25px;
+      font-size: 28px;
+      font-weight: bold;
+      color: #ff4757;
+      text-align: center;
+      min-height: 40px;
+    }
+    #instruction {
+      margin-bottom: 12px;
+      color: #747d8c;
+      font-size: 15px;
+      font-weight: 500;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>🩰 채민이의 생일파티에 지각한 채민이! 🎂</h1>
+  <div id="instruction">스페이스바(Space)나 화면 터치로 점프해서 장애물을 피하세요!</div>
+  
+  <div id="gameContainer">
+    <div id="player"></div>
+    
+    <!-- 엔딩 화면 -->
+    <div id="endingArea">
+      <!-- 중앙 상봉 구도 (케이크 이모지 제거 & 밀착) -->
+      <div id="meetingGroup">
+        <div id="chaeminEnding"></div>
+        <div id="seojeongEnding"></div>
+      </div>
+      <!-- 바닥에 나열되는 그동안의 장애물 17개 -->
+      <div class="ending-obstacles" id="endingObsContainer"></div>
+    </div>
+  </div>
+  
+  <div id="message"></div>
+
+  <script>
+    const player = document.getElementById('player');
+    const container = document.getElementById('gameContainer');
+    const message = document.getElementById('message');
+    const endingArea = document.getElementById('endingArea');
+    const endingObsContainer = document.getElementById('endingObsContainer');
+
+    let isJumping = false;
+    let nextObsIndex = 0;      // 다음에 스폰할 장애물 번호 (0 ~ 16)
+    let clearedCount = 0;      // 지나쳐서 통과한 장애물 개수
+    let activeObstaclesCount = 0;
+    let gameOver = false;
+    let gameWon = false;
+
+    // 17장의 장애물 사진 파일명 리스트 (obs1.png ~ obs17.png)
+    const obstacleImages = [];
+    for (let i = 1; i <= 17; i++) {
+      obstacleImages.push(`obs${i}.png`);
+    }
+
+    // 🎯 적당하고 부드러운 밸런스 점프 (적당히 빠르고 높게)
+    function jump() {
+      if (isJumping || gameOver || gameWon) return;
+      isJumping = true;
+      let jumpHeight = 0;
+      
+      let upInterval = setInterval(() => {
+        if (jumpHeight >= 145) {
+          clearInterval(upInterval);
+          let downInterval = setInterval(() => {
+            if (jumpHeight <= 0) {
+              clearInterval(downInterval);
+              isJumping = false;
+              player.style.bottom = '0px';
+            }
+            jumpHeight -= 10;
+            player.style.bottom = Math.max(0, jumpHeight) + 'px';
+          }, 14);
+        }
+        jumpHeight += 12;
+        player.style.bottom = jumpHeight + 'px';
+      }, 14);
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        jump();
+      }
+    });
+    container.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      jump();
+    });
+
+    // 장애물 스폰
+    function spawnObstacle() {
+      if (gameOver || gameWon || nextObsIndex >= obstacleImages.length) return;
+
+      const currentImg = obstacleImages[nextObsIndex];
+      nextObsIndex++;
+      activeObstaclesCount++;
+
+      const obstacle = document.createElement('div');
+      obstacle.classList.add('obstacle');
+      obstacle.style.backgroundImage = `url('${currentImg}')`;
+
+      let obstacleLeft = 800;
+      obstacle.style.left = obstacleLeft + 'px';
+      container.appendChild(obstacle);
+
+      let moveSpeed = 5.5;
+
+      let moveInterval = setInterval(() => {
+        if (gameOver || gameWon) {
+          clearInterval(moveInterval);
+          obstacle.remove();
+          return;
+        }
+
+        obstacleLeft -= moveSpeed;
+        obstacle.style.left = obstacleLeft + 'px';
+
+        // 판정 체크
+        let playerBottom = parseInt(player.style.bottom || '0');
+        if (obstacleLeft > 75 && obstacleLeft < 125 && playerBottom < 45) {
+          gameOver = true;
+          clearInterval(moveInterval);
+          message.innerHTML = "💥 앗! 지각이다! 다시 뛰어보자!";
+          setTimeout(() => location.reload(), 1500);
+        }
+
+        // 화면 밖 통과
+        if (obstacleLeft < -70) {
+          clearInterval(moveInterval);
+          obstacle.remove();
+          activeObstaclesCount--;
+          clearedCount++;
+
+          if (clearedCount >= obstacleImages.length && activeObstaclesCount === 0) {
+            triggerEnding();
+          }
+        }
+      }, 12);
+
+      // 안전거리 간격 스폰
+      if (nextObsIndex < obstacleImages.length) {
+        let safeSpawnDelay = Math.random() * 600 + 1300; 
+        setTimeout(spawnObstacle, safeSpawnDelay);
+      }
+    }
+
+    // 엔딩 연출
+    function triggerEnding() {
+      gameWon = true;
+      player.style.display = 'none';
+      endingArea.style.display = 'block';
+
+      obstacleImages.forEach(imgName => {
+        const obsEl = document.createElement('div');
+        obsEl.classList.add('ending-obs-item');
+        obsEl.style.backgroundImage = `url('${imgName}')`;
+        endingObsContainer.appendChild(obsEl);
+      });
+
+      message.innerHTML = "🎉🎉 채민아 생일 축하해! 🎉🎉";
+    }
+
+    // 게임 시작
+    spawnObstacle();
+  </script>
+</body>
+</html>
